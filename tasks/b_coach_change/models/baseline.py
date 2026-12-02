@@ -66,33 +66,33 @@ def train_and_predict(
 
 
 def _predict_repeat_firers(train_data: pd.DataFrame, predictions: pd.DataFrame) -> pd.DataFrame:
-    df = train_data.copy().sort_values(["tmID", "year"])
+    df = train_data.copy().sort_values(["tmID", "year", "stint"] if "stint" in train_data.columns else ["tmID", "year"])
     df["coachID"] = df["coachID"].astype(str).str.strip()
     df["tmID"] = df["tmID"].astype(str).str.strip()
 
-    last_coach = df.groupby(["tmID", "year"])["coachID"].last()
-    last_coach.name = "last_coach"
-    df = df.merge(last_coach.reset_index(), on=["tmID", "year"], how="left")
+    team_year = df.groupby(["tmID", "year"]).agg(
+        n_stints=("coachID", "count"),
+        last_coach=("coachID", "last"),
+    ).reset_index()
+    team_year["changed"] = team_year["n_stints"] > 1
 
-    df["next_last_coach"] = df.groupby("tmID")["last_coach"].shift(-1)
-    df["fired"] = (
-        df["next_last_coach"].notna()
-        & (df["coachID"] == df["last_coach"])
-        & (df["coachID"] != df["next_last_coach"])
-    )
+    changed_rows = team_year[team_year["changed"]]
+    fired_teams = set(changed_rows["tmID"])
 
-    fired_coaches = set(df.loc[df["fired"], "coachID"])
-    fired_teams = set(df.loc[df["fired"], "tmID"])
+    # Coaches involved in any in-season-change team-year.
+    changed_keys = changed_rows[["tmID", "year"]]
+    involved = df.merge(changed_keys, on=["tmID", "year"], how="inner")
+    fired_coaches = set(involved["coachID"])
 
     current_coach = (
-        df.sort_values(["tmID", "year"])
+        team_year.sort_values(["tmID", "year"])
         .groupby("tmID")["last_coach"]
         .last()
         .rename("coachID")
         .reset_index()
     )
     predictions = predictions.merge(current_coach, on="tmID", how="left")
-    predictions["coachID"] = predictions["coachID"].astype(str).str.strip()
+    predictions["coachID"] = predictions["coachID"].astype(str).str.strip().fillna("")
     predictions["tmID"] = predictions["tmID"].astype(str).str.strip()
 
     predictions["predicted_change"] = (

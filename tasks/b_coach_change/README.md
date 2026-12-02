@@ -1,6 +1,6 @@
 # The set of teams that will change coaches
 
-- **Target:** whether a team will change coach after season `Y` (`Coach_Changed` 0/1). The current implementation uses a **boundary-based** definition: a change is flagged when the next NHL season's coach differs from season `Y`'s end-of-season coach, or when the next season has more than one coaching stint. The contiguous NHL season index pairs 2003 with 2005 across the 2004-05 lockout.
+- **Target:** whether a team changed coach **during** season `Y` (`Coach_Changed` 0/1), defined as in-season coaching change: `n_stints > 1` for that NHL team-year in `Coaches`.
 - **Running from repository root:** `.venv/bin/python tasks/b_coach_change/main.py`
 - **Dependencies:** `pandas`, `numpy`, `scikit-learn`, `matplotlib`, `seaborn`.
 - **SQL Database:** built from `data/raw/*.csv` with `src/build_db.py` if it is missing.
@@ -11,7 +11,7 @@ Each run loops over `TEST_YEARS`, re-samples `data/train` and `data/test` throug
 
 `TEST_YEARS = [2000, 2001, 2002, 2003, 2006, 2007, 2008, 2009]`.
 
-These are the same as tasks a and c for comparability. 2004 is absent from the data (lockout, no season to predict). 2005 is excluded: with 2004 missing, its prior-season information comes from 2003, two seasons back, unlike the other folds. The boundary-based target code handles the 2003→2005 lockout pairing, but the stale feature gap makes 2005 a less comparable evaluation fold.
+These follow the a/c test-year rationale where applicable. 2004 is absent from the data (lockout, no season to predict). 2005 is excluded: with 2004 missing, its prior-season information comes from 2003, two seasons back, unlike the other folds. The stale feature gap makes 2005 a less comparable evaluation fold.
 
 ## Metrics
 

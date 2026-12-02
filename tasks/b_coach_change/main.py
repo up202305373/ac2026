@@ -37,44 +37,24 @@ def setup_logging() -> logging.Logger:
 
 
 def load_actual_coach_changes(year: int) -> pd.DataFrame:
+    """In-season coach change: team had more than one coaching stint in year Y."""
     with sqlite3.connect(config.DATABASE) as connection:
         df = pd.read_sql_query(
-            "SELECT year, tmID, coachID, stint FROM Coaches WHERE lgID = 'NHL'",
+            "SELECT year, tmID, coachID, stint FROM Coaches WHERE lgID = 'NHL' AND year = ?",
             connection,
+            params=(year,),
         )
 
-    # Contiguous NHL season index so 2003 pairs with 2005 across the 2004-05 lockout
-    nhl_years = sorted(df["year"].dropna().astype(int).unique())
-    year_to_idx = {y: i for i, y in enumerate(nhl_years)}
-    df["season_idx"] = df["year"].map(year_to_idx)
-    df = df.sort_values(["tmID", "season_idx", "stint"])
+    if df.empty:
+        return pd.DataFrame(columns=["year", "tmID", "Coach_Changed"])
 
+    df = df.sort_values(["tmID", "stint"])
     summary = (
-        df.groupby(["tmID", "year", "season_idx"], as_index=False)
-        .agg(
-            first_coach=("coachID", "first"),
-            last_coach=("coachID", "last"),
-            n_stints=("coachID", "count"),
-        )
-        .sort_values(["tmID", "season_idx"])
+        df.groupby(["tmID", "year"], as_index=False)
+        .agg(n_stints=("coachID", "count"), n_coaches=("coachID", "nunique"))
     )
-
-    next_season = summary[["tmID", "season_idx", "last_coach", "n_stints"]].copy()
-    next_season["season_idx"] = next_season["season_idx"] - 1
-    next_season = next_season.rename(
-        columns={"last_coach": "Next_Year_Coach", "n_stints": "Next_Year_Stints"}
-    )
-
-    merged = summary.merge(next_season, on=["tmID", "season_idx"], how="left")
-    target = merged[merged["year"] == year].copy()
-
-    changed = (target["last_coach"] != target["Next_Year_Coach"]) | (
-        target["Next_Year_Stints"].fillna(1) > 1
-    )
-    target["Coach_Changed"] = np.where(
-        target["Next_Year_Coach"].isna(), np.nan, changed.astype(float)
-    )
-    return target.dropna(subset=["Coach_Changed"])
+    summary["Coach_Changed"] = (summary["n_stints"] > 1).astype(float)
+    return summary[["year", "tmID", "Coach_Changed"]]
 
 
 def load_csv_safe(path: Path) -> pd.DataFrame:
