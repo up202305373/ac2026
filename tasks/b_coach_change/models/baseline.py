@@ -1,0 +1,129 @@
+"""Baselines for coach-change prediction.
+
+Strategies
+----------
+- no_change: predict no team changes coach.
+- repeat_firers: flag teams whose coach was fired before and coaches who were fired before.
+- bottom30: flag bottom 30% teams by prior-season points percentage.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+
+def _validate_train_test(train_data: pd.DataFrame, test_data: pd.DataFrame) -> None:
+    if train_data.empty or test_data.empty:
+        raise ValueError("train_data and test_data must not be empty")
+    required_columns = {"year", "tmID"}
+    for name, data in (("train_data", train_data), ("test_data", test_data)):
+        missing = required_columns - set(data.columns)
+        if missing:
+            raise ValueError(f"{name} is missing columns: {sorted(missing)}")
+
+
+def _test_rows(test_data: pd.DataFrame) -> pd.DataFrame:
+    filtered = test_data
+    league_col = next(
+        (col for col in ("lgID", "lgID_y", "lgID_x") if col in test_data.columns),
+        None,
+    )
+    if league_col is not None:
+        filtered = test_data.loc[test_data[league_col] == "NHL"]
+    predictions = (
+        filtered[["year", "tmID"]]
+        .dropna(subset=["year", "tmID"])
+        .drop_duplicates(subset=["year", "tmID"])
+        .copy()
+    )
+    if predictions.empty:
+        raise ValueError("No valid NHL team-seasons found in test_data")
+    return predictions
+
+
+def train_and_predict(
+    train_data: pd.DataFrame,
+    test_data: pd.DataFrame,
+    strategy: str = "no_change",
+    *_args,
+    **_kwargs,
+) -> pd.DataFrame:
+    _validate_train_test(train_data, test_data)
+    predictions = _test_rows(test_data)
+
+    if strategy == "no_change":
+        predictions["predicted_change"] = 0
+        predictions["change_probability"] = 0.0
+        return predictions[["year", "tmID", "change_probability", "predicted_change"]]
+
+    if strategy == "repeat_firers":
+        return _predict_repeat_firers(train_data, predictions)
+
+    if strategy == "bottom30":
+        return _predict_bottom30(train_data, predictions)
+
+    raise ValueError(f"Unknown baseline strategy: {strategy}")
+
+
+def _predict_repeat_firers(train_data: pd.DataFrame, predictions: pd.DataFrame) -> pd.DataFrame:
+    df = train_data.copy().sort_values(["tmID", "year"])
+    df["coachID"] = df["coachID"].astype(str).str.strip()
+    df["tmID"] = df["tmID"].astype(str).str.strip()
+
+    last_coach = df.groupby(["tmID", "year"])["coachID"].last()
+    last_coach.name = "last_coach"
+    df = df.merge(last_coach.reset_index(), on=["tmID", "year"], how="left")
+
+    df["next_last_coach"] = df.groupby("tmID")["last_coach"].shift(-1)
+    df["fired"] = (
+        df["next_last_coach"].notna()
+        & (df["coachID"] == df["last_coach"])
+        & (df["coachID"] != df["next_last_coach"])
+    )
+
+    fired_coaches = set(df.loc[df["fired"], "coachID"])
+    fired_teams = set(df.loc[df["fired"], "tmID"])
+
+    current_coach = (
+        df.sort_values(["tmID", "year"])
+        .groupby("tmID")["last_coach"]
+        .last()
+        .rename("coachID")
+        .reset_index()
+    )
+    predictions = predictions.merge(current_coach, on="tmID", how="left")
+    predictions["coachID"] = predictions["coachID"].astype(str).str.strip()
+    predictions["tmID"] = predictions["tmID"].astype(str).str.strip()
+
+    predictions["predicted_change"] = (
+        predictions["coachID"].isin(fired_coaches)
+        | predictions["tmID"].isin(fired_teams)
+    ).astype(int)
+    predictions["change_probability"] = predictions["predicted_change"].astype(float)
+    return predictions[["year", "tmID", "change_probability", "predicted_change"]]
+
+
+def _predict_bottom30(train_data: pd.DataFrame, predictions: pd.DataFrame) -> pd.DataFrame:
+    test_year = int(predictions["year"].max())
+    prev_year = test_year - 1
+
+    prev = train_data[train_data["year"] == prev_year].copy()
+    if prev.empty:
+        prev = train_data[train_data["year"] == train_data["year"].max()].copy()
+
+    w = pd.to_numeric(prev.get("W"), errors="coerce").fillna(0)
+    l = pd.to_numeric(prev.get("L"), errors="coerce").fillna(0)
+    t = pd.to_numeric(prev.get("T"), errors="coerce").fillna(0)
+    gp = w + l + t
+    prev["Pts_Pct"] = np.where(gp > 0, (2 * w + t) / (2 * gp), 0.5)
+    prev = prev.sort_values("Pts_Pct")
+
+    n_teams = len(prev)
+    n_flag = max(1, int(np.ceil(0.30 * n_teams)))
+    bottom_teams = set(prev.head(n_flag)["tmID"].astype(str))
+
+    predictions = predictions.copy()
+    predictions["tmID"] = predictions["tmID"].astype(str)
+    predictions["predicted_change"] = predictions["tmID"].isin(bottom_teams).astype(int)
+    predictions["change_probability"] = predictions["predicted_change"].astype(float)
+    return predictions[["year", "tmID", "change_probability", "predicted_change"]]

@@ -313,7 +313,11 @@ def plot_flag_fraction_sweep(
     values: list[int] | None = None,
 ) -> tuple[pd.DataFrame, Path | None]:
     """Evaluate and plot model_14 sensitivity across candidate BASE_FLAG_FRACTION values."""
-    from models import model_14_2
+    try:
+        from models import model_14_2
+    except Exception:
+        log.warning("model_14_2 not available; flag fraction sweep skipped.")
+        return pd.DataFrame(), None
 
     if values is None:
         values = list(range(0, 101, 5))
