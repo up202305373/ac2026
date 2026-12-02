@@ -9,6 +9,9 @@ LOG_DIR = ROOT / "tasks" / "a_ranking" / "logs"
 TEST_YEARS = [2000, 2001, 2002, 2003, 2006, 2007, 2008, 2009]
 ALPHAS = [0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0, 300.0]
 
+MOODLE_DIR = ROOT / "data" / "hockey_test_season"
+PREDICTIONS_DIR = ROOT / "tasks" / "a_ranking" / "predictions"
+
 EXPERIMENTS = [
     # Compare different roster feature sets.
     {"name": "baseline",       "model": "baseline"},
@@ -51,4 +54,7 @@ EXPERIMENTS = [
     {"name": "roster_all_elasticnet",  "model": "roster_all",  "validation_alphas": ALPHAS, "previous_years": 1, "estimator": "elasticnet", "l1_ratio": 0.5},
     {"name": "roster_base_ols", "model": "roster_base", "previous_years": 1, "estimator": "ols", "alpha": 0},
     {"name": "roster_all_ols",  "model": "roster_all",  "previous_years": 1, "estimator": "ols", "alpha": 0},
+
+    # Blind Moodle test season (no actuals).
+    {"name": "moodle", "model": "roster_all", "validation_alphas": ALPHAS, "previous_years": 1, "moodle": True},
 ]

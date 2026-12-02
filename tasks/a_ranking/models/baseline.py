@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-def train_and_predict(train_data: pd.DataFrame, test_data: pd.DataFrame) -> pd.DataFrame:
+def train_and_predict(train_data: pd.DataFrame, test_data: pd.DataFrame, *_, **__) -> pd.DataFrame:
     if train_data.empty:
         raise ValueError("train_data must not be empty")
     if test_data.empty:
