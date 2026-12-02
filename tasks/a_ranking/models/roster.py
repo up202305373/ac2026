@@ -162,8 +162,12 @@ def build_rows(teams, roster_scoring, roster_goalies, prior_scoring, prior_goali
     shot_feats = prior_shot_features(prior_scoring, prior_goalies_all, prior_teams, prev)
     special_feats = prior_special_features(prior_teams, prev)
 
-    roster_sk = roster_scoring[(roster_scoring["year"] == year) & (roster_scoring["stint"] == 1)]
-    roster_g = roster_goalies[(roster_goalies["year"] == year) & (roster_goalies["stint"] == 1)]
+    roster_sk = roster_scoring[roster_scoring["year"] == year]
+    roster_g = roster_goalies[roster_goalies["year"] == year]
+    if "stint" in roster_scoring.columns:
+        roster_sk = roster_sk[roster_sk["stint"] == 1]
+    if "stint" in roster_goalies.columns:
+        roster_g = roster_g[roster_g["stint"] == 1]
     rows = []
     team_list = teams.loc[teams["year"] == year, ["tmID", "franchID"]].drop_duplicates()
     for tmID, franchID in team_list.itertuples(index=False):
