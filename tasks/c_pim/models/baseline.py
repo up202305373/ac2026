@@ -5,9 +5,12 @@ import pandas as pd
 
 def train_and_predict(train_data: pd.DataFrame, test_data: pd.DataFrame, *_, **__) -> pd.DataFrame:
     """Predict each player's PIM as his total PIM from the previous season."""
-    required_columns = {"year", "playerID", "PIM"}
+    required = {
+        "train_data": {"year", "playerID", "PIM"},
+        "test_data": {"year", "playerID"},
+    }
     for name, data in (("train_data", train_data), ("test_data", test_data)):
-        missing = required_columns - set(data.columns)
+        missing = required[name] - set(data.columns)
         if missing:
             raise ValueError(f"{name} is missing columns: {sorted(missing)}")
 

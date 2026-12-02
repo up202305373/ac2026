@@ -8,9 +8,12 @@ def train_and_predict(train_data: pd.DataFrame, test_data: pd.DataFrame) -> pd.D
     if test_data.empty:
         raise ValueError("test_data must not be empty")
 
-    required_columns = {"year", "franchID", "Pts"}
+    required = {
+        "train_data": {"year", "franchID", "Pts"},
+        "test_data": {"year", "franchID"},
+    }
     for name, data in (("train_data", train_data), ("test_data", test_data)):
-        missing = required_columns - set(data.columns)
+        missing = required[name] - set(data.columns)
         if missing:
             raise ValueError(f"{name} is missing columns: {sorted(missing)}")
 

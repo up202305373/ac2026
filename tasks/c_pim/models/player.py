@@ -24,8 +24,7 @@ def features_for(groups):
     """Flat column list for the given feature groups."""
     return [col for group in groups for col in FEATURE_GROUPS[group]]
 
-def _require_columns(data: pd.DataFrame, name: str) -> None:
-    required = {"year", "playerID", "stint", "pos", "GP", "PIM", "SOG"}
+def _require_columns(data: pd.DataFrame, name: str, required: set[str]) -> None:
     missing = required - set(data.columns)
     if missing:
         raise ValueError(f"{name} is missing columns: {sorted(missing)}")
@@ -109,8 +108,9 @@ def _fit_predict(alpha: float, train: pd.DataFrame, predict: pd.DataFrame,
 
 def train_and_predict(train_data: pd.DataFrame, test_data: pd.DataFrame, features=DEFAULT_FEATURES, alphas=DEFAULT_ALPHAS, *_, **__) -> pd.DataFrame:
     """Ridge regression using only prior-season player information."""
-    _require_columns(train_data, "train_data")
-    _require_columns(test_data, "test_data")
+    _require_columns(train_data, "train_data",
+                     {"year", "playerID", "stint", "pos", "GP", "PIM", "SOG"})
+    _require_columns(test_data, "test_data", {"year", "playerID"})
 
     active_features = features_for(features)
     alphas = list(alphas) if alphas else list(DEFAULT_ALPHAS)
