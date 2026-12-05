@@ -253,7 +253,7 @@ def main() -> None:
 
                 predictions_dir = Path(config.PREDICTIONS_DIR)
                 predictions_dir.mkdir(parents=True, exist_ok=True)
-                out = predictions_dir / f"moodle_{test_year}_{label}.csv"
+                out = predictions_dir / f"{label}_{test_year}.csv"
                 ranked.to_csv(out, index=False)
                 log.info(f"   Wrote predictions to {out}")
 

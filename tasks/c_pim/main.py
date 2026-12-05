@@ -144,8 +144,8 @@ def main() -> None:
 
             predictions_dir = Path(config.PREDICTIONS_DIR)
             predictions_dir.mkdir(parents=True, exist_ok=True)
-            pred_out = predictions_dir / f"moodle_{test_year}_{name}.csv"
-            phi_out = predictions_dir / f"moodle_{test_year}_{name}_phi.csv"
+            pred_out = predictions_dir / f"{name}_{test_year}.csv"
+            phi_out = predictions_dir / f"{name}_{test_year}_phi.csv"
             predictions.to_csv(pred_out, index=False)
             phi.to_csv(phi_out, index=False)
             log.info(f"\n   Wrote predictions to {pred_out}")
