@@ -55,18 +55,18 @@ Eight-year means from `tasks/b_coach_change/logs/results.csv`:
 
 | model | diff | Accuracy | Recall | F1 | ROC-AUC | PR-AUC |
 |---|---:|---:|---:|---:|---:|---:|
-| `baseline_1` | 2 | 0.804 | 0.000 | 0.000 | 0.500 | 0.196 |
+| `baseline_1` | 2 | **0.804** | 0.000 | 0.000 | 0.500 | 0.196 |
 | `baseline_2` | 2 | 0.592 | 0.283 | 0.208 | 0.472 | 0.197 |
-| `baseline_3` | 2 | 0.662 | 0.312 | 0.270 | 0.527 | 0.231 |
-| `model_14` | 2 | 0.529 | **0.478** | **0.276** | 0.481 | 0.229 |
-| `model_14_lookback2` | 2 | 0.529 | 0.478 | 0.276 | 0.481 | 0.229 |
-| `model_14_lookback3` | 2 | 0.529 | 0.478 | 0.276 | 0.481 | 0.229 |
-| `model_14_logistic` | 2 | 0.529 | 0.379 | 0.244 | 0.436 | 0.211 |
-| `model_14_random_forest` | 2 | 0.488 | 0.454 | 0.247 | **0.536** | **0.276** |
-| `model_14_diff3` | 3 | 0.504 | 0.427 | 0.241 | 0.466 | 0.215 |
-| `model_14_diff5` | 5 | 0.521 | 0.454 | 0.259 | 0.504 | 0.247 |
+| `baseline_3` | 2 | 0.646 | 0.343 | 0.276 | 0.534 | **0.344** |
+| `model_14` | 2 | 0.496 | 0.589 | 0.302 | 0.536 | 0.260 |
+| `model_14_lookback2` | 2 | 0.496 | 0.589 | 0.302 | 0.536 | 0.260 |
+| `model_14_lookback3` | 2 | 0.496 | 0.589 | 0.302 | 0.536 | 0.260 |
+| `model_14_logistic` | 2 | 0.496 | **0.607** | **0.309** | 0.537 | 0.259 |
+| `model_14_random_forest` | 2 | 0.504 | 0.586 | 0.308 | 0.546 | 0.307 |
+| `model_14_diff3` | 3 | 0.458 | 0.550 | 0.271 | **0.546** | 0.287 |
+| `model_14_diff5` | 5 | 0.438 | 0.595 | 0.283 | 0.533 | 0.337 |
 
-Accuracy favours the no-change baseline because in-season changes are rare. The default LR+RF ensemble has the best F1 and recall; the random-forest-only variant has the best ROC-AUC and PR-AUC. The 2- and 3-season lookbacks produced the same aggregate scores as the default ensemble, which suggests that window is too short to change the component rankings materially.
+Accuracy favours the no-change baseline because in-season changes are rare. The default LR+RF ensemble and its logistic/random-forest variants are close on F1; the logistic variant has the best F1 and recall, `model_14_diff3` the best ROC-AUC, and `baseline_3` the best PR-AUC. The 2- and 3-season lookbacks produced the same aggregate scores as the default ensemble, which suggests that window is too short to change the component rankings materially.
 
 ## Moodle blind test
 

@@ -140,11 +140,20 @@ def _predict_lr_rf(train_data: pd.DataFrame, test_data: pd.DataFrame,
     full = _prep_lr_rf_features(combined, awards, master)
     test_year = int(test_data["year"].max())
 
-    train_df = full[full["year"] < test_year].copy()
+    # Label for season Y comes from season Y+1, which may live in the test year's
+    # data. That is legitimate: it is already known when we predict after test_year
+    # ends. This mirrors the original model_2 / model_3 target.
+    nxt = full[["tmID", "year", "coachID", "First_Coach"]].copy()
+    nxt["year"] = nxt["year"] - 1
+    nxt["Next_Coach"] = nxt["First_Coach"] if next_coach == "first" else nxt["coachID"]
+    nxt = nxt[["tmID", "year", "Next_Coach"]]
+
+    train_df = full[full["year"] < test_year].merge(nxt, on=["tmID", "year"], how="left")
+    train_df = train_df.dropna(subset=["Next_Coach"]).copy()
     if training_window is not None:
         cutoff = test_year - int(training_window)
         train_df = train_df[train_df["year"] >= cutoff].copy()
-    train_df["Coach_Changed"] = (train_df["N_Coaches_Year"] > 1).astype(int)
+    train_df["Coach_Changed"] = (train_df["coachID"] != train_df["Next_Coach"]).astype(int)
     test_df = full[full["year"] == test_year].copy()
 
     X_train, y_train = train_df[_LR_RF_FEATURES], train_df["Coach_Changed"]
@@ -346,8 +355,10 @@ def _extract_tables(args: tuple, kwargs: dict) -> dict[str, pd.DataFrame]:
 
 
 def build_history_labels(train_coaches: pd.DataFrame, train_teams: pd.DataFrame) -> pd.DataFrame:
-    """One labelled row per NHL (tmID, year): in-season coach change (n_stints > 1)."""
+    """One labelled row per NHL (tmID, year), catching offseason and multi-stint changes."""
     nhl = _filter_nhl(train_teams)[["year", "tmID"]].drop_duplicates().copy()
+    year_to_idx = _nhl_season_map(nhl["year"])
+    nhl["season_idx"] = nhl["year"].map(year_to_idx)
 
     coaches = _filter_nhl(train_coaches)
     coaches["stint"] = _numeric(coaches, "stint")
@@ -363,8 +374,23 @@ def build_history_labels(train_coaches: pd.DataFrame, train_teams: pd.DataFrame)
         )
     )
     labelled = nhl.merge(summary, on=["tmID", "year"], how="inner")
-    labelled["Coach_Changed"] = (labelled["n_stints"].fillna(1) > 1).astype(float)
-    return labelled[["tmID", "year", "coachID", "Coach_Changed"]]
+
+    following = labelled[["tmID", "season_idx", "coachID", "n_stints"]].copy()
+    following["season_idx"] = following["season_idx"] - 1
+    following = following.rename(
+        columns={"coachID": "Next_Coach", "n_stints": "Next_Stints"}
+    )
+
+    labelled = labelled.merge(following, on=["tmID", "season_idx"], how="left")
+    changed = (labelled["coachID"] != labelled["Next_Coach"]) | (
+        labelled["Next_Stints"].fillna(1) > 1
+    )
+    labelled["Coach_Changed"] = np.where(
+        labelled["Next_Coach"].isna(),
+        np.nan,
+        changed.astype(float),
+    )
+    return labelled[["tmID", "year", "coachID", "Next_Coach", "Coach_Changed"]]
 
 
 def _compute_playoff_features(

@@ -104,25 +104,31 @@ def _predict_repeat_firers(train_data: pd.DataFrame, predictions: pd.DataFrame) 
 
 def _predict_bottom30(train_data: pd.DataFrame, predictions: pd.DataFrame) -> pd.DataFrame:
     test_year = int(predictions["year"].max())
-    prev_year = test_year - 1
 
-    prev = train_data[train_data["year"] == prev_year].copy()
-    if prev.empty:
-        prev = train_data[train_data["year"] == train_data["year"].max()].copy()
+    nhl = train_data.copy()
+    league_col = next(
+        (col for col in ("lgID", "lgID_y", "lgID_x") if col in nhl.columns),
+        None,
+    )
+    if league_col is not None:
+        nhl = nhl[nhl[league_col] == "NHL"]
+    nhl = nhl.drop_duplicates(["year", "tmID"]).copy()
 
-    w = pd.to_numeric(prev.get("W"), errors="coerce").fillna(0)
-    l = pd.to_numeric(prev.get("L"), errors="coerce").fillna(0)
-    t = pd.to_numeric(prev.get("T"), errors="coerce").fillna(0)
-    gp = w + l + t
-    prev["Pts_Pct"] = np.where(gp > 0, (2 * w + t) / (2 * gp), 0.5)
-    prev = prev.sort_values("Pts_Pct")
+    nhl["pts_pct"] = pd.to_numeric(nhl["Pts"], errors="coerce") / (
+        2.0 * pd.to_numeric(nhl["G"], errors="coerce").replace(0, np.nan)
+    )
+    prev = nhl[nhl["year"] == test_year - 1][["tmID", "pts_pct"]].rename(
+        columns={"pts_pct": "prev_pts_pct"}
+    )
 
-    n_teams = len(prev)
-    n_flag = max(1, int(np.ceil(0.30 * n_teams)))
-    bottom_teams = set(prev.head(n_flag)["tmID"].astype(str))
+    out = predictions[["year", "tmID"]].merge(prev, on="tmID", how="left")
+    # Lower prior-season points% -> higher firing probability (continuous rank risk).
+    rank_risk = 1.0 - out["prev_pts_pct"].rank(pct=True).fillna(0.5)
 
-    predictions = predictions.copy()
-    predictions["tmID"] = predictions["tmID"].astype(str)
-    predictions["predicted_change"] = predictions["tmID"].isin(bottom_teams).astype(int)
-    predictions["change_probability"] = predictions["predicted_change"].astype(float)
-    return predictions[["year", "tmID", "change_probability", "predicted_change"]]
+    n_flags = max(3, int(round(0.30 * len(out))))
+    n_flags = min(n_flags, len(out))
+    cutoff = np.partition(rank_risk.to_numpy(), -n_flags)[-n_flags]
+
+    out["change_probability"] = rank_risk
+    out["predicted_change"] = (rank_risk >= cutoff).astype(int)
+    return out[["year", "tmID", "change_probability", "predicted_change"]]
