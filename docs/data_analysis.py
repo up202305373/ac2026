@@ -1,9 +1,3 @@
-"""Generate the EDA figures in docs/figures/ from database/hockey.db.
-
-Paths are resolved relative to this file's repository root, so the script can be
-run from any directory with ``python docs/data_analysis.py``.
-"""
-
 import sqlite3
 from pathlib import Path
 
@@ -31,7 +25,6 @@ def coverage_by_season():
         UNION ALL
         SELECT year, COUNT(*) FROM Goalies GROUP BY year
     """)
-    # The UNION above loses the table name; rebuild explicitly.
     frames = []
     for table in ("Teams", "Scoring", "Goalies"):
         t = read(f'SELECT year, COUNT(*) AS rows FROM "{table}" GROUP BY year')
@@ -43,11 +36,11 @@ def coverage_by_season():
     for table, g in df.groupby("table"):
         ax.plot(g["year"], g["rows"], marker="o", markersize=3, linewidth=1.5, label=table)
     ax.axvline(1995, color="gray", linestyle="--", linewidth=1)
-    ax.text(1985, ax.get_ylim()[1] * 0.92, "training start (1995)", color="gray", fontsize=9)
+    ax.text(1985, ax.get_ylim()[1] * 0.92, "PIM training start (1995)", color="gray", fontsize=9)
     ax.axvline(2004, color="red", linestyle=":", linewidth=1.5)
     ax.text(2004.3, ax.get_ylim()[1] * 0.75, "2004 lockout", color="red", fontsize=9)
     ax.set(xlabel="Season (starting year)", ylabel="Rows", title="Data coverage per season",
-           xlim=(1905, 2010))
+           xlim=(1960, 2010))
     ax.legend()
     fig.tight_layout()
     fig.savefig(OUT / "coverage_by_season.png", dpi=150)

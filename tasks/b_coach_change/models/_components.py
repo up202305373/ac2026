@@ -139,7 +139,7 @@ def _prep_lr_rf_features(df: pd.DataFrame,
 def _predict_lr_rf(train_data: pd.DataFrame, test_data: pd.DataFrame,
                    *, next_coach="last", half_life_years=12,
                    threshold="base_rate", lr_c=0.3, rf_max_depth=4, rf_min_samples_leaf=15,
-                   dynamic_rank_threshold=False,
+                   dynamic_rank_threshold=False, estimator="blend", training_window=None,
                    train_awards=None, test_awards=None, train_master=None, test_master=None,
                    **_kwargs) -> pd.DataFrame:
     combined = pd.concat([train_data, test_data], ignore_index=True)
@@ -150,6 +150,9 @@ def _predict_lr_rf(train_data: pd.DataFrame, test_data: pd.DataFrame,
     test_year = int(test_data["year"].max())
 
     train_df = full[full["year"] < test_year].copy()
+    if training_window is not None:
+        cutoff = test_year - int(training_window)
+        train_df = train_df[train_df["year"] >= cutoff].copy()
     train_df["Coach_Changed"] = (train_df["N_Coaches_Year"] > 1).astype(int)
     test_df = full[full["year"] == test_year].copy()
 
@@ -163,10 +166,17 @@ def _predict_lr_rf(train_data: pd.DataFrame, test_data: pd.DataFrame,
                        RandomForestClassifier(n_estimators=500, max_depth=rf_max_depth,
                                               min_samples_leaf=rf_min_samples_leaf,
                                               max_features="sqrt", random_state=42, n_jobs=-1))
-    lr.fit(X_train, y_train, logisticregression__sample_weight=w)
-    rf.fit(X_train, y_train, randomforestclassifier__sample_weight=w)
+    lr.fit(X_train, y_train, logisticregression__sample_weight=w) if estimator in ("blend", "logistic") else None
+    rf.fit(X_train, y_train, randomforestclassifier__sample_weight=w) if estimator in ("blend", "random_forest") else None
 
-    prob = 0.5 * lr.predict_proba(X_test)[:, 1] + 0.5 * rf.predict_proba(X_test)[:, 1]
+    if estimator == "logistic":
+        prob = lr.predict_proba(X_test)[:, 1]
+    elif estimator == "random_forest":
+        prob = rf.predict_proba(X_test)[:, 1]
+    elif estimator == "blend":
+        prob = 0.5 * lr.predict_proba(X_test)[:, 1] + 0.5 * rf.predict_proba(X_test)[:, 1]
+    else:
+        raise ValueError(f"Unknown estimator: {estimator}")
 
     if dynamic_rank_threshold:
         base_rate = float(y_train.mean())
@@ -963,12 +973,13 @@ def train_and_predict(
         raise ValueError(f"No usable test rows for test_year={test_year}")
 
     test_season_idx = int(test_rows["season_idx"].iloc[0])
+    training_window = int(kwargs.get("training_window", TRAINING_WINDOW_SEASONS))
 
     # Require both a known label and observed prior-season performance (Pts_Pct_Z_P1)
     # so the earliest boundary season in train_data never injects median-imputed dummy rows.
     train_rows = data[
         (data["season_idx"] < test_season_idx)
-        & (data["season_idx"] >= test_season_idx - TRAINING_WINDOW_SEASONS)
+        & (data["season_idx"] >= test_season_idx - training_window)
     ].dropna(subset=["Coach_Changed", "Pts_Pct_Z_P1"])
 
     if train_rows.empty or train_rows["Coach_Changed"].nunique() < 2:

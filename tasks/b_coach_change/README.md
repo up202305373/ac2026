@@ -5,7 +5,7 @@
 - **Dependencies:** `pandas`, `numpy`, `scikit-learn`, `matplotlib`, `seaborn`.
 - **SQL Database:** built from `data/raw/*.csv` with `src/build_db.py` if it is missing.
 
-Each run loops over `TEST_YEARS`, re-samples `data/train` and `data/test` through `src.sampler.sampler(train_from=test_year-diff, train_until=test_year-1, test_year=test_year)`, fits every enabled experiment, evaluates predictions against actual coach changes, and appends per-year metrics to `tasks/b_coach_change/logs/output.log`. Aggregate results/plots are written at the end of the run.
+Each run loops over `TEST_YEARS` and fits every enabled experiment. For each experiment, `data/train` and `data/test` are re-sampled through `src.sampler.sampler(train_from=test_year-diff, train_until=test_year-1, test_year=test_year)`, where `diff` defaults to 2 but can be overridden per experiment. Per-year metrics are appended to `tasks/b_coach_change/logs/output.log`; aggregate results/plots are written at the end of the run.
 
 ## Test years
 
@@ -42,9 +42,31 @@ Models are registered in `models/__init__.py` and selected by name in `config.EX
 Everything tested lives in `tasks/b_coach_change/config.py`:
 
 - `TEST_YEARS` – years to evaluate on.
-- `DIFFS` – training window offsets; `diff=2` means `train_from=test_year-2, train_until=test_year-1`.
+- `DIFFS` – default training window offsets; `diff=2` means `train_from=test_year-2, train_until=test_year-1`.
 - `MOODLE_TRAIN_FROM` – first training year used for Moodle DB training.
 - `EXPERIMENTS` – list of dicts with `name`, `model`, and optional args. Add `moodle: True` for a blind Moodle test experiment.
+  - `diff` – experiment-level training window offset (`2`, `3`, `5` are swept for `coach_ensemble`).
+  - `training_window` – number of prior seasons used for training rows in the ensemble components (`2` and `3` are swept).
+  - `estimator` – `"blend"` (default LR+RF), `"logistic"` or `"random_forest"` for the LR/RF components.
+
+## Results so far
+
+Eight-year means from `tasks/b_coach_change/logs/results.csv`:
+
+| model | diff | Accuracy | Recall | F1 | ROC-AUC | PR-AUC |
+|---|---:|---:|---:|---:|---:|---:|
+| `baseline_1` | 2 | 0.804 | 0.000 | 0.000 | 0.500 | 0.196 |
+| `baseline_2` | 2 | 0.592 | 0.283 | 0.208 | 0.472 | 0.197 |
+| `baseline_3` | 2 | 0.662 | 0.312 | 0.270 | 0.527 | 0.231 |
+| `model_14` | 2 | 0.529 | **0.478** | **0.276** | 0.481 | 0.229 |
+| `model_14_lookback2` | 2 | 0.529 | 0.478 | 0.276 | 0.481 | 0.229 |
+| `model_14_lookback3` | 2 | 0.529 | 0.478 | 0.276 | 0.481 | 0.229 |
+| `model_14_logistic` | 2 | 0.529 | 0.379 | 0.244 | 0.436 | 0.211 |
+| `model_14_random_forest` | 2 | 0.488 | 0.454 | 0.247 | **0.536** | **0.276** |
+| `model_14_diff3` | 3 | 0.504 | 0.427 | 0.241 | 0.466 | 0.215 |
+| `model_14_diff5` | 5 | 0.521 | 0.454 | 0.259 | 0.504 | 0.247 |
+
+Accuracy favours the no-change baseline because in-season changes are rare. The default LR+RF ensemble has the best F1 and recall; the random-forest-only variant has the best ROC-AUC and PR-AUC. The 2- and 3-season lookbacks produced the same aggregate scores as the default ensemble, which suggests that window is too short to change the component rankings materially.
 
 ## Moodle blind test
 

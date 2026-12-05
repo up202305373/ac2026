@@ -93,62 +93,74 @@ def main() -> None:
     moodle_exps = [e for e in config.EXPERIMENTS if e.get("moodle")]
     results: list[dict] = []
     actual_by_year: dict[int, pd.DataFrame] = {}
+    data_cache = {}
+    default_diff = getattr(config, "DIFFS", [2])[0]
+
+    def get_data(year: int, diff: int):
+        """Sampler output for one (test year, training window) pair."""
+        key = (year, diff)
+        if key not in data_cache:
+            train_from = year - diff
+            log.info(f"  Sampling train_from={train_from}, train_until={year - 1}")
+            sampler(train_from=train_from, train_until=year - 1, test_year=year)
+
+            train_teams = pd.read_csv(ROOT / "data" / "train" / "Teams.csv")
+            train_coaches = pd.read_csv(ROOT / "data" / "train" / "Coaches.csv")
+            train_data = _merged_coach_team(train_coaches, train_teams)
+
+            test_teams = pd.read_csv(ROOT / "data" / "test" / "Teams.csv")
+            test_coaches = pd.read_csv(ROOT / "data" / "test" / "Coaches.csv")
+            test_data = _merged_coach_team(test_coaches, test_teams)
+
+            aux = {
+                "train_splits": pd.read_csv(ROOT / "data" / "train" / "TeamSplits.csv"),
+                "train_awards": pd.read_csv(ROOT / "data" / "train" / "AwardsCoaches.csv"),
+                "test_splits": pd.read_csv(ROOT / "data" / "test" / "TeamSplits.csv"),
+                "test_awards": pd.read_csv(ROOT / "data" / "test" / "AwardsCoaches.csv"),
+                "train_scoring": load_csv_safe(ROOT / "data" / "train" / "Scoring.csv"),
+                "test_scoring": load_csv_safe(ROOT / "data" / "test" / "Scoring.csv"),
+                "train_awards_players": load_csv_safe(ROOT / "data" / "train" / "AwardsPlayers.csv"),
+                "test_awards_players": load_csv_safe(ROOT / "data" / "test" / "AwardsPlayers.csv"),
+                "train_goalies": load_csv_safe(ROOT / "data" / "train" / "Goalies.csv"),
+                "test_goalies": load_csv_safe(ROOT / "data" / "test" / "Goalies.csv"),
+                "train_master": load_csv_safe(ROOT / "data" / "train" / "Master.csv"),
+                "test_master": load_csv_safe(ROOT / "data" / "test" / "Master.csv"),
+                "train_teams_half": load_csv_safe(ROOT / "data" / "train" / "TeamsHalf.csv"),
+                "test_teams_half": load_csv_safe(ROOT / "data" / "test" / "TeamsHalf.csv"),
+                "train_teams_post": load_csv_safe(ROOT / "data" / "train" / "TeamsPost.csv"),
+                "test_teams_post": load_csv_safe(ROOT / "data" / "test" / "TeamsPost.csv"),
+            }
+            actual = load_actual_coach_changes(year)
+            data_cache[key] = (train_data, test_data, aux, actual)
+        return data_cache[key]
 
     try:
         if normal_exps:
             for test_year in config.TEST_YEARS:
-                for diff in getattr(config, "DIFFS", [2]):
-                    train_from = test_year - diff
-                    sampler(train_from=train_from, train_until=test_year - 1, test_year=test_year)
-
-                    train_teams = pd.read_csv(ROOT / "data" / "train" / "Teams.csv")
-                    train_coaches = pd.read_csv(ROOT / "data" / "train" / "Coaches.csv")
-                    train_data = _merged_coach_team(train_coaches, train_teams)
-
-                    test_teams = pd.read_csv(ROOT / "data" / "test" / "Teams.csv")
-                    test_coaches = pd.read_csv(ROOT / "data" / "test" / "Coaches.csv")
-                    test_data = _merged_coach_team(test_coaches, test_teams)
-
-                    aux = {
-                        "train_splits": pd.read_csv(ROOT / "data" / "train" / "TeamSplits.csv"),
-                        "train_awards": pd.read_csv(ROOT / "data" / "train" / "AwardsCoaches.csv"),
-                        "test_splits": pd.read_csv(ROOT / "data" / "test" / "TeamSplits.csv"),
-                        "test_awards": pd.read_csv(ROOT / "data" / "test" / "AwardsCoaches.csv"),
-                        "train_scoring": load_csv_safe(ROOT / "data" / "train" / "Scoring.csv"),
-                        "test_scoring": load_csv_safe(ROOT / "data" / "test" / "Scoring.csv"),
-                        "train_awards_players": load_csv_safe(ROOT / "data" / "train" / "AwardsPlayers.csv"),
-                        "test_awards_players": load_csv_safe(ROOT / "data" / "test" / "AwardsPlayers.csv"),
-                        "train_goalies": load_csv_safe(ROOT / "data" / "train" / "Goalies.csv"),
-                        "test_goalies": load_csv_safe(ROOT / "data" / "test" / "Goalies.csv"),
-                        "train_master": load_csv_safe(ROOT / "data" / "train" / "Master.csv"),
-                        "test_master": load_csv_safe(ROOT / "data" / "test" / "Master.csv"),
-                        "train_teams_half": load_csv_safe(ROOT / "data" / "train" / "TeamsHalf.csv"),
-                        "test_teams_half": load_csv_safe(ROOT / "data" / "test" / "TeamsHalf.csv"),
-                        "train_teams_post": load_csv_safe(ROOT / "data" / "train" / "TeamsPost.csv"),
-                        "test_teams_post": load_csv_safe(ROOT / "data" / "test" / "TeamsPost.csv"),
-                    }
-
-                    actual_test = load_actual_coach_changes(test_year)
-                    if diff == 2:
+                log.info(f"\n===== Year: {test_year} =====")
+                for exp in normal_exps:
+                    name = exp["name"]
+                    diff = int(exp.get("diff", default_diff))
+                    train_data, test_data, aux, actual_test = get_data(test_year, diff)
+                    if diff == default_diff:
                         actual_by_year[test_year] = actual_test
 
-                    for exp in normal_exps:
-                        name = exp["name"]
-                        predict = MODELS[exp["model"]]
-                        extra = {k: v for k, v in exp.items() if k not in ("name", "model", "moodle")}
-                        log.info(f"\n===== Model: {name} (test_year={test_year}, diff={diff}) =====")
-                        try:
-                            predictions = predict(
-                                train_data=train_data, test_data=test_data, **aux, **extra)
-                            log.info(f"\nTest metrics ({test_year}):")
-                            metrics = evaluate_coach_change(predictions, actual_test)
-                        except ValueError as exc:
-                            log.warning(f"Skipping {name} (test_year={test_year}, diff={diff}): {exc}")
-                            continue
+                    predict = MODELS[exp["model"]]
+                    extra = {k: v for k, v in exp.items()
+                             if k not in ("name", "model", "moodle", "diff")}
+                    log.info(f"\n===== Model: {name} (test_year={test_year}, diff={diff}) =====")
+                    try:
+                        predictions = predict(
+                            train_data=train_data, test_data=test_data, **aux, **extra)
+                        log.info(f"\nTest metrics ({test_year}):")
+                        metrics = evaluate_coach_change(predictions, actual_test)
+                    except ValueError as exc:
+                        log.warning(f"Skipping {name} (test_year={test_year}, diff={diff}): {exc}")
+                        continue
 
-                        results.append({"test_year": test_year, "diff": diff, "model": name, **metrics})
+                    results.append({"test_year": test_year, "diff": diff, "model": name, **metrics})
 
-                    print(f"Completed test_year={test_year}, diff={diff}")
+                print(f"Completed test_year={test_year}")
 
         if moodle_exps:
             moodle_dir = Path(config.MOODLE_DIR)
@@ -190,7 +202,8 @@ def main() -> None:
             for exp in moodle_exps:
                 name = exp["name"]
                 predict = MODELS[exp["model"]]
-                extra = {k: v for k, v in exp.items() if k not in ("name", "model", "moodle")}
+                extra = {k: v for k, v in exp.items()
+                         if k not in ("name", "model", "moodle", "diff")}
                 log.info(f"\n  ===== Model: {name} =====")
                 predictions = predict(train_data=train_data, test_data=test_data, **aux, **extra)
                 if hasattr(predictions, "attrs") and "cutoff_info" in predictions.attrs:

@@ -45,12 +45,12 @@ def load_actual_players(year: int) -> pd.DataFrame:
         )
 
 
-def load_training_scoring(train_until: int) -> pd.DataFrame:
+def load_training_scoring(train_from: int, train_until: int) -> pd.DataFrame:
     with sqlite3.connect(config.DATABASE) as connection:
         return pd.read_sql_query(
             'SELECT * FROM "Scoring" WHERE year >= ? AND year <= ? AND lgID = \'NHL\'',
             connection,
-            params=(config.TRAIN_FROM, train_until),
+            params=(train_from, train_until),
         )
 
 def log_summary(log, header: str, results: list) -> None:
@@ -70,22 +70,35 @@ def main() -> None:
     normal_exps = [e for e in config.EXPERIMENTS if not e.get("moodle")]
     moodle_exps = [e for e in config.EXPERIMENTS if e.get("moodle")]
     results_by_model = {exp["name"]: [] for exp in normal_exps}
+    data_cache = {}
+
+    def get_data(year: int, train_from: int):
+        """Sampler output for one (test year, training window) pair."""
+        key = (year, train_from)
+        if key not in data_cache:
+            sampler(train_from, train_until=year - 1, test_year=year)
+            data_cache[key] = (
+                pd.read_csv(ROOT / "data" / "train" / "Scoring.csv"),
+                pd.read_csv(ROOT / "data" / "test" / "Scoring.csv"),
+            )
+        return data_cache[key]
 
     if normal_exps:
         for test_year in TEST_YEARS:
-            sampler(config.TRAIN_FROM, train_until=test_year - 1, test_year=test_year)
-            train_data = pd.read_csv(ROOT / "data" / "train" / "Scoring.csv")
-            test_data = pd.read_csv(ROOT / "data" / "test" / "Scoring.csv")
-
-            test_year = int(test_data["year"].iloc[0])
             actual_test = load_actual_players(test_year)
             log.info(f"\n ===== Year: {test_year} =====")
 
             for exp in normal_exps:
                 name = exp["name"]
+                train_from = exp.get("train_from", config.TRAIN_FROM)
                 predict = MODELS[exp["model"]]
-                extra = {k: v for k, v in exp.items() if k not in ("name", "model", "moodle")}
-                log.info(f"\n  ===== Model: {name} =====")
+                extra = {k: v for k, v in exp.items()
+                         if k not in ("name", "model", "moodle", "train_from")}
+                log.info(f"\n  ===== Model: {name} (train_from={train_from}) =====")
+                train_data, test_data = get_data(test_year, train_from)
+                if train_data["year"].nunique() < 2:
+                    log.info("   Skipped: no usable training window before this year")
+                    continue
                 predictions = predict(train_data, test_data, **extra)
                 if "selected_alpha" in predictions.attrs:
                     log.info("   Selected alpha (validation): {}".format(
@@ -104,15 +117,17 @@ def main() -> None:
         moodle_dir = Path(config.MOODLE_DIR)
         test_data = pd.read_csv(moodle_dir / "Scoring.csv")
         test_year = int(test_data["year"].iloc[0])
-        train_data = load_training_scoring(test_year - 1)
         log.info(f"\n ===== Moodle blind test: {test_year} =====")
         log.info(f"  Test data: {moodle_dir}")
-        log.info(f"  Training: {config.TRAIN_FROM}-{test_year - 1} from database")
 
         for exp in moodle_exps:
             name = exp["name"]
+            train_from = exp.get("train_from", config.TRAIN_FROM)
+            train_data = load_training_scoring(train_from, test_year - 1)
+            log.info(f"  Training: {train_from}-{test_year - 1} from database")
             predict = MODELS[exp["model"]]
-            extra = {k: v for k, v in exp.items() if k not in ("name", "model", "moodle")}
+            extra = {k: v for k, v in exp.items()
+                     if k not in ("name", "model", "moodle", "train_from")}
             log.info(f"\n  ===== Model: {name} =====")
             predictions = predict(train_data, test_data, **extra)
             if "selected_alpha" in predictions.attrs:
