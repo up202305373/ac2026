@@ -22,7 +22,6 @@ def train_and_predict(train_data: pd.DataFrame, test_data: pd.DataFrame, *_, **_
         .rename(columns={"year": "previous_year", "Pts": "predicted_pts"})
     )
 
-    # Use the latest season available in training data.
     previous_year = int(train_data["year"].max())
     predictions = test_data[["year", "franchID"]].copy()
     predictions["previous_year"] = previous_year 

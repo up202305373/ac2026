@@ -1,20 +1,4 @@
-"""Coach-change prediction model 13 (stacked rank ensemble with dynamic cutoff
-and missing-season lookback).
-
-Key improvements over v1
-------------------------
-* Missing-season lookback (e.g. 2004-05 NHL lockout before test_year=2005):
-  Detects when ``test_year - 1`` has no played games, fetches the latest valid
-  prior season ``y_prev``, shrinks extreme numeric stats toward the league
-  mean to account for staleness, and bridges both ``train_data`` / auxiliary
-  tables and ``test_data`` features so downstream models do not drop out.
-* Dynamic operating-point estimation:
-  Replaces the static 68% cutoff with a bounded estimate (36%–58%) derived
-  from the raw probability mass of ``model_2`` + ``model_12`` and a
-  mean-reverting adjustment from the previous season's observed turnover.
-* Preserves the two-layer architecture (calibrated risk score for ROC/PR-AUC
-  and agreement-boosted rank decision score for binary classification).
-"""
+"""Stacked rank ensemble for coach-change prediction."""
 
 from __future__ import annotations
 
@@ -50,13 +34,13 @@ DECISION_WEIGHTS = {
 AGREEMENT_PRODUCT_WEIGHT = 0.4
 AGREEMENT_MIN_WEIGHT = 0.2
 
-# Dynamic cutoff bounds (centered near the ~41% historical NHL turnover rate)
+# Dynamic cutoff bounds
 BASE_FLAG_FRACTION = 0.64
 MIN_FLAG_FRACTION = 0.36
 MAX_FLAG_FRACTION = 0.99
 MIN_FLAGS = 3
 
-# Staleness shrinkage applied when bridging across a canceled season (gap > 1)
+# Staleness shrinkage for canceled-season bridges
 STALENESS_SHRINKAGE = 0.80
 PROBABILITY_SLOPE = 4.0
 
@@ -145,7 +129,6 @@ def _bridge_missing_prior_season(
         for k, v in kwargs.items()
     }
 
-    # Backfill NaN feature columns directly on test_data if pre-joined upstream.
     bridged_test = test_data.copy()
     if "tmID" in bridged_test.columns and "tmID" in bridged_train.columns:
         prev_rows = (
@@ -165,8 +148,6 @@ def _bridge_missing_prior_season(
 
             mapped = bridged_test.loc[missing_mask, "tmID"].map(prev_rows[col])
 
-            # All-NaN string columns (e.g. playoff) default to float64 in pandas;
-            # cast to object before assigning non-numeric values.
             if not pd.api.types.is_numeric_dtype(prev_rows[col]):
                 bridged_test[col] = bridged_test[col].astype("object")
                 bridged_test.loc[missing_mask, col] = mapped.astype("object")
@@ -259,8 +240,7 @@ def _estimate_flag_fraction(
     test_year: int,
     bridged: bool,
 ) -> float:
-    """Estimate the season's positive-flagging rate without overfitting."""
-    # 1. Model-implied expected rate from calibrated probabilistic components.
+    """Estimate the positive-flagging rate."""
     prob_components = [
         (RISK_WEIGHTS[name], float(np.mean(raw_probs[name])))
         for name in ("model_2", "model_12")
@@ -273,13 +253,10 @@ def _estimate_flag_fraction(
     else:
         estimate = BASE_FLAG_FRACTION
 
-    # 2. Mean-reversion adjustment: high-purge years tend to be followed by calmer
-    #    years because newly hired coaches receive a 1-2 year grace period.
     prev_rate = _prior_turnover_rate(train_data, kwargs, test_year)
     if prev_rate is not None:
         estimate -= 0.25 * (prev_rate - BASE_FLAG_FRACTION)
 
-    # 3. Slightly more conservative cutoff when relying on bridged lockout stats.
     if bridged:
         estimate = min(estimate, BASE_FLAG_FRACTION)
 
@@ -287,7 +264,7 @@ def _estimate_flag_fraction(
 
 
 def _risk_score(ranks: dict[str, np.ndarray], n_teams: int) -> np.ndarray:
-    """Probability-layer score: model_2 recall kept, model_12 precision added."""
+    """Probability-layer score from component ranks."""
     if "model_2" not in ranks:
         for name in ("model_12", "model_3", "baseline_3", "baseline_2"):
             if name in ranks:

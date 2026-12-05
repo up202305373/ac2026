@@ -105,14 +105,6 @@ def sampler(train_from= 2000, train_until=2006, test_year=2007):
     for table_name, table in test.items():
         test[table_name] = hide(table_name, test[table_name], test_year, database_path)
 
-    # Print helper to check things actually worked
-    '''for table_name, table in test.items():
-        print(f"{table_name} test columns: {list(table.columns)}")
-        print(table.head(1))
-        print(table.tail(1))
-        if table_name == "Coaches":
-            print(table.head(10))'''
-
     save_tables(train, ROOT / "data" / "train")
     save_tables(test, ROOT / "data" / "test")
 

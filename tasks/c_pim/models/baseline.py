@@ -14,7 +14,6 @@ def train_and_predict(train_data: pd.DataFrame, test_data: pd.DataFrame, *_, **_
         if missing:
             raise ValueError(f"{name} is missing columns: {sorted(missing)}")
 
-    # Last season's stints are observed, so use the player's full-season total.
     previous = train_data[["year", "playerID", "PIM"]].copy()
     previous["PIM"] = pd.to_numeric(previous["PIM"], errors="coerce")
     previous_pim = (
@@ -23,7 +22,6 @@ def train_and_predict(train_data: pd.DataFrame, test_data: pd.DataFrame, *_, **_
         .rename(columns={"year": "previous_year", "PIM": "predicted_pim"})
     )
 
-    # Use the latest season available in training data.
     previous_year = int(train_data["year"].max())
     predictions = test_data[["year", "playerID"]].copy()
     predictions["previous_year"] = previous_year
@@ -34,7 +32,6 @@ def train_and_predict(train_data: pd.DataFrame, test_data: pd.DataFrame, *_, **_
         validate="many_to_one",
     )
 
-    # A player with no prior-season row is treated as having zero prior PIM.
     predictions["predicted_pim"] = pd.to_numeric(
         predictions["predicted_pim"], errors="coerce").fillna(0.0)
     return predictions[["year", "playerID", "predicted_pim"]]

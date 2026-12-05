@@ -28,7 +28,6 @@ def evaluate_pim(predictions: pd.DataFrame, actual: pd.DataFrame, name: str, yea
     # A stint=1 row with no GP/PIM means the player did not play: zero PIM.
     actual["PIM"] = pd.to_numeric(actual["PIM"], errors="coerce").fillna(0.0)
 
-    # Left join so players absent from the sampler's test rows are still scored.
     comparison = actual.merge(
         predictions[["year", "playerID", "predicted_pim"]],
         on=["year", "playerID"],

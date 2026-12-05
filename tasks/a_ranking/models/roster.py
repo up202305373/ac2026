@@ -14,7 +14,6 @@ MIN_SKATER_GP = 20
 MIN_GOALIE_GP = 10
 DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 
-# Used when alpha is not fixed: selected on a held-out training season.
 VALIDATION_ALPHAS = (0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0, 300.0)
 
 DEFAULT_OPTIONS = {
@@ -186,12 +185,7 @@ def build_rows(teams, roster_scoring, roster_goalies, prior_scoring, prior_goali
     return pd.DataFrame(rows)
 
 def build_features(teams, roster_scoring, roster_goalies, prior_scoring, prior_goalies_all, target_year, prior_teams, previous_years=1, options=None) -> pd.DataFrame:
-    """Build target-year features from the last N available prior seasons.
-
-    Each prior season produces one full feature table via build_rows(); the
-    tables are then averaged per franchise. With previous_years=1 this returns
-    exactly what build_rows() would have returned on its own.
-    """
+    """Build target-year features from the last N prior seasons."""
     previous_years = int(previous_years)
     if previous_years < 1:
         raise ValueError("previous_years must be >= 1")
@@ -260,11 +254,7 @@ def training_rows(train_data, train_players, cols, previous_years, options=None)
 
 
 def select_alpha(train_data, train_players, cols, previous_years, alphas=VALIDATION_ALPHAS, options=None):
-    """Pick alpha on the latest training season, before fitting on all seasons.
-
-    The held-out season is the last one available before the target year, so
-    this stays a rolling-origin validation and never touches test-year labels.
-    """
+    """Pick alpha on the latest training season."""
     seasons = sorted(train_data["year"].unique())
     if len(seasons) < 3:
         return alphas[len(alphas) // 2]
@@ -299,11 +289,7 @@ def train_and_predict(train_data, test_data, train_players=None, test_players=No
                       n_forwards=N_FORWARDS, min_skater_gp=MIN_SKATER_GP,
                       min_goalie_gp=MIN_GOALIE_GP, use_age=False,
                       estimator="ridge", l1_ratio=0.5) -> pd.DataFrame:
-    """Trains a ridge model on prior seasons and predicts the test-year rankings.
-
-    alpha=None selects the value on a held-out training season; the chosen
-    value is exposed in the returned frame's attrs for logging.
-    """
+    """Train on prior seasons and predict test-year points."""
     cols = features_for(features) if features is not None else FEATURES
     train_players = train_players or load_players("train")
     test_players = test_players or load_players("test")

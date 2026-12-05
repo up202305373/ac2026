@@ -79,7 +79,6 @@ def _predict_repeat_firers(train_data: pd.DataFrame, predictions: pd.DataFrame) 
     changed_rows = team_year[team_year["changed"]]
     fired_teams = set(changed_rows["tmID"])
 
-    # Coaches involved in any in-season-change team-year.
     changed_keys = changed_rows[["tmID", "year"]]
     involved = df.merge(changed_keys, on=["tmID", "year"], how="inner")
     fired_coaches = set(involved["coachID"])

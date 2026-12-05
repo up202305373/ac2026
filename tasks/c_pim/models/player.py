@@ -53,7 +53,6 @@ def _feature_frame(target_year: int, player_ids, scoring: pd.DataFrame,
             season = scoring[scoring["year"] == year][columns].copy()
             for column in ("GP", "PIM", "SOG"):
                 season[column] = pd.to_numeric(season[column], errors="coerce")
-            # Look-back stints are observed and aggregated across all of them.
             season = season.groupby("playerID", as_index=False).agg(
                 pos=("pos", "first"),
                 prior_gp=("GP", "sum"),
@@ -64,8 +63,6 @@ def _feature_frame(target_year: int, player_ids, scoring: pd.DataFrame,
             frames.append(season)
         combined = pd.concat(frames, ignore_index=True).sort_values(
             ["year", "playerID"], ascending=[False, True])
-        # Newest available season supplies position; numeric features are averaged
-        # over the available prior seasons, matching task a's lookback behaviour.
         prior = combined.groupby("playerID", as_index=False).agg(
             pos=("pos", "first"),
             prior_gp=("prior_gp", "mean"),
@@ -91,7 +88,6 @@ def _feature_frame(target_year: int, player_ids, scoring: pd.DataFrame,
 
 def _training_examples(train_data: pd.DataFrame, features,
                        previous_years: int = DEFAULT_PREVIOUS_YEARS) -> pd.DataFrame:
-    # Labels stay no-trade (stint 1), but prior-season features use all stints.
     target_scoring = train_data[train_data["stint"] == 1].copy()
     rows = []
 

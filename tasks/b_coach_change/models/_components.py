@@ -1,9 +1,4 @@
-"""Internal component models used by the coach ensemble.
-
-Contains the active component implementations previously split across
-model_2.py, model_3.py, and model_12.py. Kept private; public API is in
-coach.py and baseline.py.
-"""
+"""Internal component models for the coach ensemble."""
 from __future__ import annotations
 
 import numpy as np
@@ -16,10 +11,6 @@ from sklearn.preprocessing import StandardScaler
 
 from coach_thresholding import select_coach_changes
 
-
-# ---------------------------------------------------------------------------
-# Shared LR+RF component (model_2 / model_3 family)
-# ---------------------------------------------------------------------------
 
 _LR_RF_FEATURES = [
     "Tenure", "Career_Years", "Coach_Age",
@@ -202,10 +193,6 @@ def predict_model_3(train_data: pd.DataFrame, test_data: pd.DataFrame, *args, **
                           threshold=0.5, lr_c=1.0, rf_max_depth=6, rf_min_samples_leaf=4,
                           dynamic_rank_threshold=True, **kwargs)
 
-
-# ---------------------------------------------------------------------------
-# Model 12 component
-# ---------------------------------------------------------------------------
 
 CHANGE_FRACTION = 0.30
 MIN_FLAGS = 3
@@ -702,7 +689,6 @@ def build_features(
     nhl_combined["season_idx"] = nhl_combined["year"].map(year_to_idx)
     test_season_idx = year_to_idx[int(test_year)]
 
-    # ---- Team-season box score features (normalized within each NHL season) ----
     team_cols = ["year", "season_idx", "tmID", "G", "W", "L", "T", "OTL", "GF", "GA", "Pts"]
     team_seasons = nhl_combined.drop_duplicates(["tmID", "year"])[
         [c for c in team_cols if c in nhl_combined.columns]
@@ -728,7 +714,6 @@ def build_features(
     base = base.merge(p2_perf, on=["tmID", "season_idx"], how="left")
     base["Pts_Pct_Z_Delta"] = base["Pts_Pct_Z_P1"] - base["Pts_Pct_Z_P2"]
 
-    # ---- Coach stints (deduplicated per stint) ----
     coach_cols = ["year", "season_idx", "tmID", "coachID", "stint", "postg", "postw"]
     coaches = nhl_combined[[c for c in coach_cols if c in nhl_combined.columns]].copy()
     coaches["stint"] = _numeric(coaches, "stint")
@@ -828,7 +813,6 @@ def build_features(
     else:
         base["Has_Award"] = 0.0
 
-    # ---- Leakage-free, Bayesian-smoothed coach & franchise change rates ----
     history = labels[["year", "tmID", "Coach_Changed"]].copy()
     history["season_idx"] = pd.to_numeric(history["year"], errors="coerce").map(year_to_idx)
     history = history.dropna(subset=["season_idx", "Coach_Changed"]).copy()
@@ -870,7 +854,6 @@ def build_features(
             t_rates.get(t, prior) for t in base.loc[mask, "tmID"]
         ]
 
-    # ---- Player, goalie & intra-season split features ----
     goalie_p1 = _compute_goalie_perf_p1(tables["goalies"], year_to_idx, test_season_idx)
     base = base.merge(goalie_p1, on=["tmID", "season_idx"], how="left")
     base["Coach_Blame_Goalie_Gap_P1"] = base["Goalie_Perf_Z_P1"] - base["Pts_Pct_Z_P1"]
@@ -975,8 +958,6 @@ def train_and_predict(
     test_season_idx = int(test_rows["season_idx"].iloc[0])
     training_window = int(kwargs.get("training_window", TRAINING_WINDOW_SEASONS))
 
-    # Require both a known label and observed prior-season performance (Pts_Pct_Z_P1)
-    # so the earliest boundary season in train_data never injects median-imputed dummy rows.
     train_rows = data[
         (data["season_idx"] < test_season_idx)
         & (data["season_idx"] >= test_season_idx - training_window)

@@ -120,7 +120,6 @@ def tune_walk_forward_threshold(
         else:
             score = float(accuracy_score(y_all, pred_all))
 
-        # Tie-break toward the empirical base rate to avoid extreme thresholds
         is_better = score > best_score or (
             np.isclose(score, best_score)
             and abs(threshold - base_rate) < abs(best_threshold - base_rate)
@@ -198,7 +197,6 @@ def select_coach_changes(
             max_fraction=max_fraction,
         )
         if threshold is None:
-            # Safe fallback when history is too short for walk-forward folds
             return select_coach_changes(
                 probs,
                 train_rows,

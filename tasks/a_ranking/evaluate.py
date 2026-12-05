@@ -16,13 +16,7 @@ def _year_spearman(frame: pd.DataFrame, left: str, right: str) -> float:
 
 def _seed_positions(df: pd.DataFrame, score_col: str, winner_col: str,
                     tiebreak_cols: tuple[str, ...]) -> pd.Series:
-    """Map franchID to a league-wide position using conference seed rules.
-
-    Division winners are ordered before other teams inside each conference.
-    Each group is ordered by ``score_col`` and then ``tiebreak_cols``. The
-    conference lists are then interleaved (E1, W1, E2, W2, ...) so the result
-    is a single 1..N league-wide ranking.
-    """
+    """Map franchID to a league-wide seed-style position."""
     out = df.copy()
     out["_conf"] = out["confID"].fillna("__NA__").astype(str)
     out["_conf_order"] = out["_conf"].map({"EC": 0, "WC": 1}).fillna(9)
@@ -44,13 +38,7 @@ def _seed_positions(df: pd.DataFrame, score_col: str, winner_col: str,
 
 
 def _seed_rule(year: int) -> tuple[int, str]:
-    """NHL conference seeding rule for a season identified by its start year.
-
-    Returns the number of division winners per conference and a short label.
-    The league used two divisions per conference until realignment in 1998,
-    three from 1998-99 through 2012-13, and four (with wild cards) from
-    2013-14 onward.
-    """
+    """Number of division winners per conference for a season."""
     year = int(year)
     if 1993 <= year <= 1997:
         return 2, "two division winners seeded 1-2, next six by points"
@@ -80,8 +68,6 @@ def _seed_positions_for_year(div: pd.DataFrame, year: int) -> tuple[pd.Series, p
     frame["pred_div_winner"] = frame["predicted_div_pos"].eq(1).astype(int)
     frame["actual_div_winner"] = frame["rank"].eq(1).astype(int)
 
-    # In every branch the winner block is ordered first, then the remaining
-    # teams by points. For 2013+ that puts the wild cards at positions 7-8.
     pred_seed = _seed_positions(
         frame, "predicted_pts", "pred_div_winner", ("franchID",))
     actual_seed = _seed_positions(
@@ -120,7 +106,6 @@ def evaluate_ranking(predictions: pd.DataFrame, actual: pd.DataFrame, name: str,
     if comparison.empty:
         raise ValueError("No teams with both predicted and actual points")
 
-    # League-wide point order: the existing headline league-wide ranking.
     comparison["predicted_pos"] = (
         comparison.groupby("year")["predicted_pts"]
         .rank(method="first", ascending=False)
@@ -140,7 +125,6 @@ def evaluate_ranking(predictions: pd.DataFrame, actual: pd.DataFrame, name: str,
     points_mae = points_error.abs().mean()
     points_rmse = np.sqrt((points_error ** 2).mean())
 
-    # Divisional positions, including the first place in each division.
     div = comparison[comparison["divID"].notna()].copy()
     div["predicted_div_pos"] = (
         div.groupby(["year", "divID"])["predicted_pts"]
@@ -155,8 +139,7 @@ def evaluate_ranking(predictions: pd.DataFrame, actual: pd.DataFrame, name: str,
     winners = div[div["rank"] == 1]
     div_winners_correct = int((winners["predicted_div_pos"] == 1).sum())
 
-    # Seed-style league order is reconstructed because the DB has no seed
-    # column. The NHL rule changed over time, so it is selected by year.
+    # The DB has no seed column, so seed-style order is reconstructed.
     pred_seed, actual_seed = _seed_positions_for_year(div, year)
 
     seed = div[["year", "franchID"]].copy()

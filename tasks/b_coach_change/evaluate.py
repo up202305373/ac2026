@@ -89,13 +89,11 @@ def evaluate_coach_change(predictions: pd.DataFrame, actual: pd.DataFrame) -> di
         else "ROC-AUC: N/A | PR-AUC: N/A (single class in split)"
     )
 
-    # Force a 2x2 matrix even if only one class is present in the split
     cm = confusion_matrix(y_true, y_pred, labels=[0, 1])
     log.info("Confusion Matrix:\n(Rows: Actual 0/1 | Columns: Predicted 0/1)\n" + str(cm))
 
     target_names = ["Kept Coach (0)", "Fired/Changed Coach (1)"]
 
-    # Map the labels explicitly and handle undefined metrics
     report_text = classification_report(
         y_true,
         y_pred,
@@ -232,7 +230,6 @@ def _plot_year_by_diff_grid(
         ax.set_ylim(-0.02, 1.02)
         ax.grid(True, linestyle="--", alpha=0.4)
 
-    # Hide unused subplot panels if test_years doesn't fill the grid
     for ax in axes_flat[len(test_years):]:
         ax.set_visible(False)
 
