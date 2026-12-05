@@ -41,5 +41,5 @@ EXPERIMENTS = [
     {"name": "player_base_pos_from1990", "model": "player_base_pos", "alphas": ALPHAS, "train_from": 1990},
     {"name": "player_base_pos_from2000", "model": "player_base_pos", "alphas": ALPHAS, "train_from": 2000},
 
-    {"name": "moodle", "model": "player_base_pos", "alphas": ALPHAS, "moodle": True},
+    {"name": "moodle", "model": "player_base_pos", "alphas": ALPHAS, "previous_years": 2, "moodle": True},
 ]
