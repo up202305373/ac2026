@@ -246,8 +246,8 @@ def _plot_model_comparison(plt, metrics: pd.DataFrame, labels: list) -> None:
         ax.set_xticklabels(labels, rotation=20, ha="right")
         ax.set(title=title, ylim=(0, None))
         ax.legend(fontsize=8)
-    fig.suptitle("Headline models over all test seasons (bars: mean, error bars: sd)", y=1.01)
-    fig.tight_layout()
+    fig.suptitle("Headline models over all test seasons (bars: mean, error bars: sd)", y=0.985)
+    fig.tight_layout(rect=[0, 0, 1, 0.95])
     fig.savefig(OUTPUT_DIR / "model_comparison.png", dpi=150)
     plt.close(fig)
 
