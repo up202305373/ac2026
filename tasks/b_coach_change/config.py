@@ -22,17 +22,15 @@ EXPERIMENTS = [
     {"name": "model_14", "model": "coach_ensemble"},
 
     # Aggregating the last 2 / 3 available prior seasons.
+    {"name": "model_14_lookback1", "model": "coach_ensemble", "training_window": 1, "diff": 1},
     {"name": "model_14_lookback2", "model": "coach_ensemble", "training_window": 2},
     {"name": "model_14_lookback3", "model": "coach_ensemble", "training_window": 3, "diff": 3},
     {"name": "model_14_lookback5", "model": "coach_ensemble", "training_window": 5, "diff": 5},
+    {"name": "model_14_lookback7", "model": "coach_ensemble", "training_window": 7, "diff": 7},
 
     # Alternative estimators in the same pipeline (LR+RF blend is the default).
     {"name": "model_14_logistic", "model": "coach_ensemble", "estimator": "logistic"},
     {"name": "model_14_random_forest", "model": "coach_ensemble", "estimator": "random_forest"},
-
-    # Training-window sweeps
-    {"name": "model_14_diff3", "model": "coach_ensemble", "diff": 3},
-    {"name": "model_14_diff5", "model": "coach_ensemble", "diff": 5},
 
     # Blind Moodle test season (no actuals).
     {"name": "moodle", "model": "coach_ensemble", "moodle": True},
