@@ -23,7 +23,8 @@ EXPERIMENTS = [
 
     # Aggregating the last 2 / 3 available prior seasons.
     {"name": "model_14_lookback2", "model": "coach_ensemble", "training_window": 2},
-    {"name": "model_14_lookback3", "model": "coach_ensemble", "training_window": 3},
+    {"name": "model_14_lookback3", "model": "coach_ensemble", "training_window": 3, "diff": 3},
+    {"name": "model_14_lookback5", "model": "coach_ensemble", "training_window": 5, "diff": 5},
 
     # Alternative estimators in the same pipeline (LR+RF blend is the default).
     {"name": "model_14_logistic", "model": "coach_ensemble", "estimator": "logistic"},
