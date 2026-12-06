@@ -6,7 +6,7 @@
 - **Dependencies:** `pandas`, `numpy`, `scipy`, `scikit-learn`, `matplotlib`,`seaborn`. 
 - **SQL Database:** built from `data/raw/*.csv` with `src/build_db.py` if it is missing.
 
-Each run loops over `TEST_YEARS`, re-samples `data/train` and `data/test` through `src.sampler.sampler(1995, train_until=year-1, test_year=year)`, fits every experiment, and appends the per-year predictions and metrics to `tasks/a_ranking/logs/output.log`. Aggregate summaries and plots are written at the end of the run.
+Each run loops over `TEST_YEARS` and fits every experiment. For each experiment, `data/train` and `data/test` are re-sampled through `src.sampler.sampler(train_from, train_until=year-1, test_year=year)`, where `train_from` defaults to 1995 but can be overridden per experiment. Per-year predictions and metrics are appended to `tasks/a_ranking/logs/output.log`; aggregate summaries and plots are written at the end of the run.
 
 ## Test years
 
@@ -34,9 +34,9 @@ The seed rule is year-dependent (`_seed_rule` in `evaluate.py`):
 
 - **1993–1997:** two division winners per conference seeded 1–2 by points, then the next six teams by points.
 - **1998–2012:** three division winners seeded 1–3 by points, then the next five teams by points. This is the rule for every current test year.
-- **2013 onward:** two division winners seeded 1–2, the next four teams seeded 3–6, and two wild cards seeded 7–8.
+- **2013 onward:** two division winners per conference; the reconstructed ranking continues with the remaining teams by points.
 
-The helper checks that the number of divisions in the data matches the branch. The database has no seed column, so each rule is extended to all teams in a conference rather than only playoff qualifiers. In all branches, ordering the winner block first and then all remaining teams by points reproduces the relevant seeds; for 2013+ the wild cards naturally land at 7–8. The 2020 and 2021 pandemic formats are not modelled. Ties use wins, goal differential and goals for for actual standings; predicted points are effectively continuous, so predicted ties fall back to `franchID`.
+The helper checks that the number of divisions in the data matches the branch. The database has no seed column, so each rule is extended to all teams in a conference rather than only playoff qualifiers. The code does **not** explicitly identify wild cards; for 2013+ it simply continues the points ordering after the division winners. This branch is unused in the reported test years. The 2020 and 2021 pandemic formats are not modelled. Ties use wins, goal differential and goals for for actual standings; predicted points are effectively continuous, so predicted ties fall back to `franchID`.
 
 Points MAE and RMSE are also reported for the underlying regression target.
 

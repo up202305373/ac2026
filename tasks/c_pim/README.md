@@ -75,6 +75,8 @@ The 17 no-GP player-seasons are included as zero PIM with zero predictions, so e
 
 Averaging the last two prior seasons improves on the one-season baseline; the three-season average is slightly weaker than two but still better than one season. ElasticNet is slightly worse than Ridge, while OLS is close to Ridge.
 
+`player_base_pos_lookback2` is the best model over the full eight test years. The 2010 experiment uses `player_base_pos` with `previous_years: 2`, which is the same modelling setup as `player_base_pos_lookback2`.
+
 ### Training-window sweep
 
 | model | train_from | MAE | RMSE | Spearman | players scored |

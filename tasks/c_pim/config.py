@@ -41,5 +41,6 @@ EXPERIMENTS = [
     {"name": "player_base_pos_from1990", "model": "player_base_pos", "alphas": ALPHAS, "train_from": 1990},
     {"name": "player_base_pos_from2000", "model": "player_base_pos", "alphas": ALPHAS, "train_from": 2000},
 
+    # Blind Moodle test season (no actuals); same setup as player_base_pos_lookback2.
     {"name": "moodle", "model": "player_base_pos", "alphas": ALPHAS, "previous_years": 2, "moodle": True},
 ]

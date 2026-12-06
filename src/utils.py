@@ -18,4 +18,5 @@ def table_info():
         print(f"\n{t} table info:")
         print(load(f"PRAGMA table_info({t})"))
 
-print(load("SELECT * FROM TEAMS"))
+if __name__ == "__main__":
+    print(load("SELECT * FROM TEAMS"))

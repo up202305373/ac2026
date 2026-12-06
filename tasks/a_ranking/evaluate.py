@@ -264,8 +264,8 @@ def _plot_per_year(plt, metrics: pd.DataFrame) -> None:
         ax.axvline(2005, color="gray", linestyle="--", linewidth=1.2)
         ax.set(title=title, xlabel="Season (starting year)", ylabel=column)
         ax.legend(fontsize=8)
-    fig.suptitle("Per-season performance (dotted: 2004 lockout, dashed: 2005 held out)", y=1.02)
-    fig.tight_layout()
+    fig.suptitle("Per-season performance (dotted: 2004 lockout, dashed: 2005 held out)", y=0.985)
+    fig.tight_layout(rect=[0, 0, 1, 0.95])
     fig.savefig(OUTPUT_DIR / "per_year_trends.png", dpi=150)
     plt.close(fig)
 
@@ -361,8 +361,8 @@ def _plot_league_comparison(plt, metrics: pd.DataFrame, labels: list) -> None:
         ax.set(title=title, ylim=(0, None))
         ax.legend(fontsize=8)
     fig.suptitle("League-wide and divisional ranking metrics (bars: mean, error bars: sd)",
-                 y=1.02)
-    fig.tight_layout()
+                 y=0.985)
+    fig.tight_layout(rect=[0, 0, 1, 0.95])
     fig.savefig(OUTPUT_DIR / "league_comparison.png", dpi=150)
     plt.close(fig)
 
