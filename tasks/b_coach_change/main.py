@@ -211,7 +211,7 @@ def main() -> None:
                 log.info("   Predictions:")
                 log.info("    " + predictions.to_string(index=False).replace("\n", "\n    "))
 
-                out = predictions_dir / f"moodle_{test_year}_{name}.csv"
+                out = predictions_dir / f"{name}_{test_year}.csv"
                 predictions.to_csv(out, index=False)
                 log.info(f"   Wrote predictions to {out}")
 
